@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Defect Detection</title>
+<style>
+body{font:16px/1.5 system-ui;background:#eef3f8;color:#17283c;margin:0}main{max-width:850px;margin:28px auto;background:white;padding:24px;border-radius:14px}h1{color:#124574}button,.pick{background:#155e99;color:white;border:0;padding:10px 16px;border-radius:8px;font:inherit;cursor:pointer;display:inline-block;margin:4px}input[type=file]{display:none}canvas{width:100%;border-radius:8px;background:#ddd}small{color:#49617a}
+</style><main><h1>AI Vision Defect Detection Platform</h1>
+<p>Inspect a surface image for unusual local contrast.</p>
+<label class="pick">Choose image<input id="file" type="file" accept="image/*"></label>
+<button id="sample">Load sample</button>
+<p><label>Contrast threshold <input id="threshold" type="range" min="5" max="80" value="20"> <b id="value">20</b></label></p>
+<button id="inspect">Inspect image</button>
+<p id="status" role="status">Select Load sample to begin.</p>
+<canvas id="view" width="640" height="400"></canvas>
+<p><small>Runs locally in your browser. Red boxes mark unusual contrast for review. Lighting and texture can cause false detections. This prototype uses image processing and has no trained defect classifier.</small></p>
+</main><script>
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+let original=null;
+function sample(){canvas.width=640;canvas.height=400;let a=ctx.createImageData(640,400);
+for(let y=0;y<400;y++)for(let x=0;x<640;x++){let i=(y*640+x)*4,b=175+Math.floor(x/28);
+if((x>130&&x<300&&Math.abs(y-(115+(x-130)*.18))<3)||((x-440)**2+(y-235)**2<13**2))b=65;
+a.data.set([b,b,b,255],i)}ctx.putImageData(a,0,0);original=a;$('status').textContent='Sample loaded. Select Inspect image.'}
+$('sample').onclick=sample;
+$('file').onchange=()=>{let f=$('file').files[0];if(!f)return;let url=URL.createObjectURL(f),im=new Image();
+im.onload=()=>{let s=Math.min(1,1000/Math.max(im.width,im.height));canvas.width=Math.max(1,Math.round(im.width*s));canvas.height=Math.max(1,Math.round(im.height*s));ctx.drawImage(im,0,0,canvas.width,canvas.height);original=ctx.getImageData(0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);$('status').textContent='Image loaded. Select Inspect image.'};
+im.onerror=()=>{URL.revokeObjectURL(url);$('status').textContent='Could not open image.'};im.src=url};
+$('threshold').oninput=()=>$('value').textContent=$('threshold').value;
+$('inspect').onclick=()=>{if(!original){$('status').textContent='Load an image first.';return}
+ctx.putImageData(original,0,0);let w=canvas.width,h=canvas.height,d=original.data,gray=new Float32Array(w*h),stride=w+1,integral=new Float64Array((w+1)*(h+1));
+for(let y=0;y<h;y++){let sum=0;for(let x=0;x<w;x++){let i=y*w+x;gray[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];sum+=gray[i];integral[(y+1)*stride+x+1]=integral[y*stride+x+1]+sum}}
+let mask=new Uint8Array(w*h),threshold=+$('threshold').value;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){let x0=Math.max(0,x-12),x1=Math.min(w,x+13),y0=Math.max(0,y-12),y1=Math.min(h,y+13);
+let mean=(integral[y1*stride+x1]-integral[y0*stride+x1]-integral[y1*stride+x0]+integral[y0*stride+x0])/((x1-x0)*(y1-y0));if(Math.abs(gray[y*w+x]-mean)>threshold)mask[y*w+x]=1}
+let count=0,queue=new Int32Array(w*h);ctx.strokeStyle='#ef263c';ctx.lineWidth=3;
+for(let i=0;i<mask.length;i++){if(!mask[i])continue;let head=0,tail=1;queue[0]=i;mask[i]=0;let minX=w,maxX=0,minY=h,maxY=0;
+while(head<tail){let n=queue[head++],x=n%w,y=Math.floor(n/w);minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let xx=x+dx,yy=y+dy,j=yy*w+xx;if(xx>=0&&xx<w&&yy>=0&&yy<h&&mask[j]){mask[j]=0;queue[tail++]=j}}}
+if(tail>=15){count++;ctx.strokeRect(minX-2,minY-2,maxX-minX+5,maxY-minY+5)}}
+$('status').textContent=count+' candidate regions found.'};
+sample();
+$('inspect').click();
+</script></html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Defect Detection</title>
+<style>
+body{font:16px/1.5 system-ui;background:#eef3f8;color:#17283c;margin:0}main{max-width:850px;margin:36px auto;background:white;padding:28px;border-radius:14px}h1{color:#124574}label{display:block;margin:15px 0}button{background:#155e99;color:white;border:0;padding:12px 20px;border-radius:8px;font:inherit;cursor:pointer}img{max-width:100%;border-radius:8px}small{color:#49617a}
+</style><main>
+<h1>AI Vision Defect Detection Platform</h1>
+<p>Inspect surface images for areas of unusual local contrast.</p>
+<form method="post" enctype="multipart/form-data">
+<label>Product image <input type="file" name="image" accept="image/*" required></label>
+<label>Contrast threshold <input type="range" name="sensitivity" min="5" max="80" value="20" oninput="document.getElementById('value').textContent=this.value"> <span id="value">20</span></label>
+<small>Lower values flag more image regions.</small><p><button>Inspect image</button></p>
+</form>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if result %}<h2>Inspection result</h2><p>Candidate regions found: {{ result.regions|length }}</p>
+<img src="data:image/jpeg;base64,{{ result.image }}" alt="Image with candidate regions outlined">
+<p>Boxes indicate areas for human review. Lighting and texture can cause false detections.</p>
+<ul>{% for r in result.regions %}<li>Region at ({{ r.x }}, {{ r.y }}), {{ r.width }} × {{ r.height }} pixels</li>{% endfor %}</ul>{% endif %}
+<p><small>Prototype using OpenCV image processing. It does not classify defect types or certify product quality.</small></p>
+</main></html>
